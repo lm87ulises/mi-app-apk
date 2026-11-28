@@ -1,4 +1,4 @@
-name: Compilar APK Android
+﻿name: Compilar APK Android
 
 on:
   workflow_dispatch:
@@ -28,6 +28,7 @@ jobs:
 
       - name: Instalar paquetes Android SDK y aceptar licencias
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
