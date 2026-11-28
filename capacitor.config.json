@@ -1,0 +1,8 @@
+{
+  "appId": "com.mundial.clasificacion",
+  "appName": "Clasificacion Mundial",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}

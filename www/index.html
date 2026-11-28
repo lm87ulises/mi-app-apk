@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Clasificación Mundial — Selecciones y Clubs</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 120px;
+    }
+    header {
+      background: linear-gradient(90deg, #0f172a, #1d4ed8);
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header small { color: #cbd5e1; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-2 {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    button {
+      background: var(--accent);
+      color: #061224;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 3px 2px;
+      font-size: 0.86rem;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.success { background: var(--accent-2); color: #052e16; }
+    button.warn { background: var(--warn); color: #271600; }
+    button.danger { background: var(--danger); color: #fff; }
+    input, select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.88rem;
+    }
+    input.score { width: 52px; text-align: center; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid #243044; padding: 6px 8px; text-align: left; }
+    th { color: var(--accent); background: #0f172a; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #1e293b;
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+    .status-bar {
+      font-size: 0.8rem;
+      color: #86efac;
+      margin-top: 4px;
+    }
+    .sticky-menu {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.97);
+      border-top: 2px solid var(--accent);
+      padding: 8px 10px;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: center;
+    }
+    .match-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-bottom: 1px solid #243044;
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h1>Clasificación Mundial — Selecciones y Clubs</h1>
+        <small id="subHeader">Autoguardado activo • Resguardo JSON • 4 Fases (Grupos 8-10 + Eliminatoria)</small>
+      </div>
+      <div>
+        <button class="secondary" onclick="exportBackupJSON()">Exportar Resguardo .JSON</button>
+        <button class="secondary" onclick="document.getElementById('importFile').click()">Importar .JSON</button>
+        <input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackupJSON(event)" />
+      </div>
+    </div>
+    <div class="status-bar" id="saveStatus">Estado: Iniciando...</div>
+  </header>
+
+  <div class="container">
+    <!-- Top 4 Global always visible on Main Dashboard -->
+    <div class="card" id="top4Card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <strong>Top 4 Clasificación Global (Misma Pantalla)</strong>
+        <div>
+          <label>Ámbito:
+            <select id="ambitoSelect" onchange="changeAmbito(this.value)">
+              <option value="selecciones">Selecciones Nacionales</option>
+              <option value="clubs">Clubs Mundiales (incl. 2ª División España)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="grid-4" id="top4Grid" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Main View Area -->
+    <div id="appView"></div>
+
+    <!-- Always-present Menu at bottom of content sections -->
+    <div class="card" id="inlineMenu"></div>
+  </div>
+
+  <!-- Fixed quick navigation bar -->
+  <div class="sticky-menu" id="stickyMenu"></div>
+
+  <script>
+    const STORAGE_KEY = "CLASIFICACION_MUNDIAL_V1_STATE";
+    const BACKUP_KEY = "CLASIFICACION_MUNDIAL_V1_RESGUARDO";
+
+    const CONFEDS = {
+      selecciones: ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC"],
+      clubs: ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC", "ESP-2A"]
+    };
+
+    function flagEmoji(iso2) {
+      if (!iso2 || iso2.length !== 2) return "🏳️";
+      const code = iso2.toUpperCase();
+      return String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt(0)));
+    }
+
+    const INITIAL_SELECCIONES = [
+      ["Argentina", "AR", "CONMEBOL", 1], ["Francia", "FR", "UEFA", 2], ["España", "ES", "UEFA", 3],
+      ["Inglaterra", "GB", "UEFA", 4], ["Brasil", "BR", "CONMEBOL", 5], ["Portugal", "PT", "UEFA", 6],
+      ["Países Bajos", "NL", "UEFA", 7], ["Bélgica", "BE", "UEFA", 8], ["Italia", "IT", "UEFA", 9],
+      ["Alemania", "DE", "UEFA", 10], ["Croacia", "HR", "UEFA", 11], ["Uruguay", "UY", "CONMEBOL", 12],
+      ["Colombia", "CO", "CONMEBOL", 13], ["Marruecos", "MA", "CAF", 14], ["México", "MX", "CONCACAF", 15],
+      ["Estados Unidos", "US", "CONCACAF", 16], ["Japón", "JP", "AFC", 17], ["Senegal", "SN", "CAF", 18],
+      ["Irán", "IR", "AFC", 19], ["Corea del Sur", "KR", "AFC", 20], ["Australia", "AU", "AFC", 21],
+      ["Ucrania", "UA", "UEFA", 22], ["Austria", "AT", "UEFA", 23], ["Suiza", "CH", "UEFA", 24],
+      ["Ecuador", "EC", "CONMEBOL", 25], ["Dinamarca", "DK", "UEFA", 26], ["Suecia", "SE", "UEFA", 27],
+      ["Polonia", "PL", "UEFA", 28], ["Turquía", "TR", "UEFA", 29], ["Serbia", "RS", "UEFA", 30],
+      ["Canadá", "CA", "CONCACAF", 31], ["Egipto", "EG", "CAF", 32], ["Nigeria", "NG", "CAF", 33],
+      ["Chile", "CL", "CONMEBOL", 34], ["Perú", "PE", "CONMEBOL", 35], ["Paraguay", "PY", "CONMEBOL", 36],
+      ["Venezuela", "VE", "CONMEBOL", 37], ["Costa de Marfil", "CI", "CAF", 38], ["Túnez", "TN", "CAF", 39],
+      ["Argelia", "DZ", "CAF", 40], ["Camerún", "CM", "CAF", 41], ["Ghana", "GH", "CAF", 42],
+      ["Qatar", "QA", "AFC", 43], ["Arabia Saudita", "SA", "AFC", 44], ["Irak", "IQ", "AFC", 45],
+      ["Uzbekistán", "UZ", "AFC", 46], ["Noruega", "NO", "UEFA", 47], ["República Checa", "CZ", "UEFA", 48],
+      ["Escocia", "GB", "UEFA", 49], ["Hungría", "HU", "UEFA", 50], ["Rusia", "RU", "UEFA", 51],
+      ["Costa Rica", "CR", "CONCACAF", 52], ["Jamaica", "JM", "CONCACAF", 53], ["Panamá", "PA", "CONCACAF", 54],
+      ["Honduras", "HN", "CONCACAF", 55], ["El Salvador", "SV", "CONCACAF", 56], ["Mali", "ML", "CAF", 57],
+      ["Sudáfrica", "ZA", "CAF", 58], ["Burkina Faso", "BF", "CAF", 59], ["República Democrática del Congo", "CD", "CAF", 60],
+      ["Cabo Verde", "CV", "CAF", 61], ["Guinea", "GN", "CAF", 62], ["Zambia", "ZM", "CAF", 63],
+      ["Omán", "OM", "AFC", 64], ["Emiratos Árabes Unidos", "AE", "AFC", 65], ["Jordania", "JO", "AFC", 66],
+      ["China", "CN", "AFC", 67], ["Bahréin", "BH", "AFC", 68], ["Siria", "SY", "AFC", 69],
+      ["Nueva Zelanda", "NZ", "OFC", 70], ["Islas Salomón", "SB", "OFC", 71], ["Fiyi", "FJ", "OFC", 72],
+      ["Tahití", "PF", "OFC", 73], ["Vanuatu", "VU", "OFC", 74], ["Papúa Nueva Guinea", "PG", "OFC", 75]
+    ];
+
+    const INITIAL_CLUBS = [
+      ["Real Madrid", "ES", "UEFA", 1], ["Manchester City", "GB", "UEFA", 2], ["Bayern Múnich", "DE", "UEFA", 3],
+      ["Inter de Milán", "IT", "UEFA", 4], ["Arsenal", "GB", "UEFA", 5], ["Barcelona", "ES", "UEFA", 6],
+      ["Atlético de Madrid", "ES", "UEFA", 7], ["Liverpool", "GB", "UEFA", 8], ["Paris Saint-Germain", "FR", "UEFA", 9],
+      ["Borussia Dortmund", "DE", "UEFA", 10], ["Flamengo", "BR", "CONMEBOL", 11], ["Palmeiras", "BR", "CONMEBOL", 12],
+      ["River Plate", "AR", "CONMEBOL", 13], ["Boca Juniors", "AR", "CONMEBOL", 14], ["São Paulo", "BR", "CONMEBOL", 15],
+      ["Fluminense", "BR", "CONMEBOL", 16], ["Botafogo", "BR", "CONMEBOL", 17], ["Peñarol", "UY", "CONMEBOL", 18],
+      ["Nacional", "UY", "CONMEBOL", 19], ["Independiente del Valle", "EC", "CONMEBOL", 20],
+      ["América", "MX", "CONCACAF", 21], ["Monterrey", "MX", "CONCACAF", 22], ["Tigres UANL", "MX", "CONCACAF", 23],
+      ["Cruz Azul", "MX", "CONCACAF", 24], ["Inter Miami", "US", "CONCACAF", 25], ["LAFC", "US", "CONCACAF", 26],
+      ["Al-Ahly", "EG", "CAF", 27], ["Wydad AC", "MA", "CAF", 28], ["Mamelodi Sundowns", "ZA", "CAF", 29],
+      ["Espérance de Tunis", "TN", "CAF", 30], ["Al-Hilal", "SA", "AFC", 31], ["Al-Nassr", "SA", "AFC", 32],
+      ["Urawa Red Diamonds", "JP", "AFC", 33], ["Yokohama F. Marinos", "JP", "AFC", 34], ["Jeonbuk Hyundai", "KR", "AFC", 35],
+      ["Auckland City", "NZ", "OFC", 36], ["Wellington Phoenix", "NZ", "OFC", 37],
+      // Segunda División Española (ESP-2A)
+      ["Real Oviedo", "ES", "ESP-2A", 38], ["Real Sporting", "ES", "ESP-2A", 39], ["Elche CF", "ES", "ESP-2A", 40],
+      ["Levante UD", "ES", "ESP-2A", 41], ["Granada CF", "ES", "ESP-2A", 42], ["Cádiz CF", "ES", "ESP-2A", 43],
+      ["Real Zaragoza", "ES", "ESP-2A", 44], ["Racing de Santander", "ES", "ESP-2A", 45], ["SD Eibar", "ES", "ESP-2A", 46],
+      ["Burgos CF", "ES", "ESP-2A", 47], ["CD Tenerife", "ES", "ESP-2A", 48], ["FC Cartagena", "ES", "ESP-2A", 49],
+      ["Córdoba CF", "ES", "ESP-2A", 50], ["Málaga CF", "ES", "ESP-2A", 51], ["Deportivo de La Coruña", "ES", "ESP-2A", 52],
+      ["Albacete Balompié", "ES", "ESP-2A", 53], ["SD Huesca", "ES", "ESP-2A", 54], ["CD Mirandés", "ES", "ESP-2A", 55],
+      ["Racing de Ferrol", "ES", "ESP-2A", 56], ["CD Castellón", "ES", "ESP-2A", 57], ["UD Almería", "ES", "ESP-2A", 58],
+      ["Elche Ilicitano / Eldense", "ES", "ESP-2A", 59]
+    ];
+
+    function buildDefaultAmbitoData(type) {
+      const source = type === "selecciones" ? INITIAL_SELECCIONES : INITIAL_CLUBS;
+      const entities = {};
+      source.forEach(([name, iso, confed, baseRank], idx) => {
+        const id = `${type}_${idx + 1}`;
+        entities[id] = {
+          id,
+          name,
+          iso,
+          flag: flagEmoji(iso),
+          confed,
+          baseRank,
+          globalPoints: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          gf: 0,
+          ga: 0,
+          trophies: { gold: 0, silver: 0, bronze: 0, fourthMedal: 0 },
+          history: []
+        };
+      });
+      return {
+        entities,
+        championships: [],
+        activeChampionship: null,
+        friendlies: [],
+        view: "menu"
+      };
+    }
+
+    function createInitialState() {
+      return {
+        ambito: "selecciones",
+        selecciones: buildDefaultAmbitoData("selecciones"),
+        clubs: buildDefaultAmbitoData("clubs"),
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    let state = null;
+
+    function loadState() {
+      const candidates = [STORAGE_KEY, BACKUP_KEY];
+      for (const key of candidates) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.selecciones && parsed.clubs) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn("Error leyendo clave de almacenamiento:", key, err);
+        }
+      }
+      const fresh = createInitialState();
+      persistState(fresh, "Estado inicial creado");
+      return fresh;
+    }
+
+    function persistState(targetState = state, reason = "Autoguardado") {
+      try {
+        targetState.updatedAt = new Date().toISOString();
+        const serialized = JSON.stringify(targetState);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        localStorage.setItem(BACKUP_KEY, serialized);
+        const el = document.getElementById("saveStatus");
+        if (el) {
+          el.textContent = `Estado: ${reason} • ${new Date().toLocaleTimeString()} • Resguardo local activo`;
+        }
+      } catch (err) {
+        console.error("Error guardando estado:", err);
+      }
+    }
+
+    function exportBackupJSON() {
+      persistState(state, "Resguardo antes de exportar .JSON");
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resguardo-clasificacion-mundial-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported.selecciones || !imported.clubs) {
+            alert("El archivo .JSON no tiene el formato esperado.");
+            return;
+          }
+          state = imported;
+          persistState(state, "Resguardo .JSON importado");
+          render();
+        } catch (err) {
+          alert("No se pudo leer el archivo .JSON: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function currentData() {
+      return state[state.ambito];
+    }
+
+    function changeAmbito(val) {
+      state.ambito = val;
+      persistState(state, `Ámbito cambiado a ${val}`);
+      render();
+    }
+
+    function setView(viewName) {
+      currentData().view = viewName;
+      persistState(state, `Vista: ${viewName}`);
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function getGlobalRankingList() {
+      const list = Object.values(currentData().entities);
+      return list.sort((a, b) => {
+        if (b.globalPoints !== a.globalPoints) return b.globalPoints - a.globalPoints;
+        const gdA = a.gf - a.ga, gdB = b.gf - b.ga;
+        if (gdB !== gdA) return gdB - gdA;
+        if (b.gf !== a.gf) return b.gf - a.gf;
+        return a.baseRank - b.baseRank;
+      });
+    }
+
+    function getConfedRankingList() {
+      const confeds = CONFEDS[state.ambito];
+      const map = {};
+      confeds.forEach(c => {
+        map[c] = { confed: c, points: 0, teams: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+      });
+      Object.values(currentData().entities).forEach(e => {
+        if (!map[e.confed]) {
+          map[e.confed] = { confed: e.confed, points: 0, teams: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+        }
+        map[e.confed].points += e.globalPoints;
+        map[e.confed].teams += 1;
+        map[e.confed].wins += e.wins;
+        map[e.confed].draws += e.draws;
+        map[e.confed].losses += e.losses;
+        map[e.confed].gf += e.gf;
+        map[e.confed].ga += e.ga;
+      });
+      return Object.values(map).sort((a, b) => b.points - a.points);
+    }
+
+    // Group creation with size 8 to 10, balanced confederations (min 1, max 3)
+    function createBalancedGroups(poolIds, groupSize = 10) {
+      const size = Math.max(8, Math.min(10, Number(groupSize) || 10));
+      const entities = currentData().entities;
+      const available = [...poolIds];
+      if (available.length < size) return [available];
+
+      const numGroups = Math.max(1, Math.floor(available.length / size));
+      const groups = Array.from({ length: numGroups }, () => []);
+      const confeds = CONFEDS[state.ambito];
+
+      // First pass: try placing 1 per confederation in each group
+      for (let g = 0; g < numGroups; g++) {
+        for (const c of confeds) {
+          if (groups[g].length >= size) break;
+          const idx = available.findIndex(id => entities[id].confed === c);
+          if (idx !== -1) {
+            groups[g].push(available.splice(idx, 1)[0]);
+          }
+        }
+      }
+
+      // Fill remaining slots respecting max 3 per confederation when possible
+      for (let g = 0; g < numGroups; g++) {
+        while (groups[g].length < size && available.length > 0) {
+          let pickIdx = available.findIndex(id => {
+            const c = entities[id].confed;
+            const countInGroup = groups[g].filter(x => entities[x].confed === c).length;
+            return countInGroup < 3;
+          });
+          if (pickIdx === -1) pickIdx = 0;
+          groups[g].push(available.splice(pickIdx, 1)[0]);
+        }
+      }
+
+      // Distribute leftover teams into existing groups up to 10
+      let gPtr = 0;
+      while (available.length > 0) {
+        if (groups[gPtr].length < 10) {
+          groups[gPtr].push(available.shift());
+        }
+        gPtr = (gPtr + 1) % groups.length;
+      }
+
+      return groups;
+    }
+
+    // Round-robin generator (handles odd teams with bye)
+    function buildRoundRobinRounds(teamIds) {
+      const teams = [...teamIds];
+      const hasBye = teams.length % 2 === 1;
+      if (hasBye) teams.push(null);
+      const n = teams.length;
+      const rounds = [];
+      const fixed = teams[0];
+      let rotating = teams.slice(1);
+
+      for (let r = 0; r < n - 1; r++) {
+        const current = [fixed, ...rotating];
+        const matches = [];
+        for (let i = 0; i < n / 2; i++) {
+          const a = current[i];
+          const b = current[n - 1 - i];
+          if (a && b) {
+            matches.push({
+              id: `m_${r}_${i}_${Math.random().toString(36).slice(2, 7)}`,
+              homeId: a,
+              awayId: b,
+              homeGoals: null,
+              awayGoals: null,
+              etHome: null,
+              etAway: null,
+              penHome: null,
+              penAway: null,
+              saved: false
+            });
+          }
+        }
+        rounds.push({ roundNumber: r + 1, matches, completed: false });
+        rotating = [rotating[rotating.length - 1], ...rotating.slice(0, -1)];
+      }
+      return rounds;
+    }
+
+    function simulateMatchScore(homeId, awayId, championshipIndex = 1, allowDraw = true) {
+      const entities = currentData().entities;
+      const ranked = getGlobalRankingList();
+      const rankPos = id => {
+        const idx = ranked.findIndex(x => x.id === id);
+        return idx === -1 ? 999 : idx + 1;
+      };
+
+      const rHome = rankPos(homeId);
+      const rAway = rankPos(awayId);
+      const fifaDiff = (entities[awayId].baseRank - entities[homeId].baseRank) / 50;
+      const globalDiff = (rAway - rHome) / 40;
+
+      // First championship: 75% ranking, 25% luck. Subsequent: 40% FIFA + 40% Global + 20% luck
+      const weightFactor = championshipIndex === 1
+        ? 0.75 * globalDiff + 0.25 * (Math.random() - 0.5) * 2
+        : 0.40 * fifaDiff + 0.40 * globalDiff + 0.20 * (Math.random() - 0.5) * 2;
+
+      let hGoals = Math.max(0, Math.round(1.3 + weightFactor + (Math.random() * 1.4)));
+      let aGoals = Math.max(0, Math.round(1.2 - weightFactor + (Math.random() * 1.4)));
+
+      if (!allowDraw && hGoals === aGoals) {
+        if (Math.random() > 0.5) hGoals += 1;
+        else aGoals += 1;
+      }
+
+      let etHome = null, etAway = null, penHome = null, penAway = null;
+      if (!allowDraw && hGoals === aGoals) {
+        etHome = hGoals + (Math.random() > 0.5 ? 1 : 0);
+        etAway = aGoals + (etHome === hGoals ? 1 : 0);
+        if (etHome === etAway) {
+          penHome = 3 + Math.floor(Math.random() * 3);
+          penAway = penHome === 4 ? 3 : penHome + (Math.random() > 0.5 ? 1 : -1);
+          if (penHome === penAway) penHome += 1;
+        }
+      }
+      return { hGoals, aGoals, etHome, etAway, penHome, penAway };
+    }
+
+    function startNewChampionship() {
+      const customName = document.getElementById("champNameInput")?.value?.trim();
+      const groupSize = Number(document.getElementById("groupSizeInput")?.value || 10);
+      const data = currentData();
+      const champNum = data.championships.length + 1;
+      const name = customName || `Campeonato Mundial #${champNum} (${state.ambito === "selecciones" ? "Selecciones" : "Clubs"})`;
+
+      // Tiered equitable distribution for Phase 1
+      const ranked = getGlobalRankingList().map(e => e.id);
+      const tier1 = ranked.filter(id => data.entities[id].baseRank <= 50);
+      const tier2 = ranked.filter(id => data.entities[id].baseRank > 50 && data.entities[id].baseRank <= 100);
+      const tier3 = ranked.filter(id => data.entities[id].baseRank > 100 && data.entities[id].baseRank <= 152);
+      const tier4 = ranked.filter(id => data.entities[id].baseRank > 152);
+
+      const orderedPool = [];
+      const maxLen = Math.max(tier1.length, tier2.length, tier3.length, tier4.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (tier1[i]) orderedPool.push(tier1[i]);
+        if (tier2[i]) orderedPool.push(tier2[i]);
+        if (tier3[i]) orderedPool.push(tier3[i]);
+        if (tier4[i]) orderedPool.push(tier4[i]);
+      }
+
+      const rawGroups = createBalancedGroups(orderedPool, groupSize);
+      const groups = rawGroups.map((teamIds, idx) => ({
+        id: `G1_${idx + 1}`,
+        name: `Grupo ${idx + 1}`,
+        teams: teamIds,
+        rounds: buildRoundRobinRounds(teamIds),
+        activeRoundIndex: 0
+      }));
+
+      const champ = {
+        id: `champ_${Date.now()}`,
+        number: champNum,
+        name,
+        phase: 1, // 1, 2, 3 = group phases; 4 = knockout
+        groups,
+        knockout: null,
+        finished: false
+      };
+
+      data.championships.push(champ);
+      data.activeChampionship = champ.id;
+      data.view = "championship";
+      persistState(state, `Campeonato "${name}" creado`);
+      render();
+    }
+
+    function getActiveChampionship() {
+      const data = currentData();
+      return data.championships.find(c => c.id === data.activeChampionship) || data.championships[data.championships.length - 1] || null;
+    }
+
+    function autoFillGroupRound(groupIdx, roundIdx) {
+      const champ = getActiveChampionship();
+      if (!champ) return;
+      const g = champ.groups[groupIdx];
+      const r = g.rounds[roundIdx];
+      r.matches.forEach(m => {
+        const sim = simulateMatchScore(m.homeId, m.awayId, champ.number, true);
+        m.homeGoals = sim.hGoals;
+        m.awayGoals = sim.aGoals;
+        m.saved = false; // Must explicitly save round results ("prioridad a los resultados a mano")
+      });
+      persistState(state, `Resultados automáticos generados en ${g.name} Ronda ${r.roundNumber} (pendiente guardar)`);
+      render();
+    }
+
+    function saveGroupRound(groupIdx, roundIdx) {
+      const champ = getActiveChampionship();
+      if (!champ) return;
+      const g = champ.groups[groupIdx];
+      const r = g.rounds[roundIdx];
+      const entities = currentData().entities;
+
+      for (const m of r.matches) {
+        const hEl = document.getElementById(`hg_${groupIdx}_${roundIdx}_${m.id}`);
+        const aEl = document.getElementById(`ag_${groupIdx}_${roundIdx}_${m.id}`);
+        const hg = hEl ? parseInt(hEl.value, 10) : m.homeGoals;
+        const ag = aEl ? parseInt(aEl.value, 10) : m.awayGoals;
+        if (Number.isNaN(hg) || Number.isNaN(ag) || hg < 0 || ag < 0) {
+          alert("Introduce goles válidos (>= 0) en todos los partidos antes de guardar la ronda.");
+          return;
+        }
+        m.homeGoals = hg;
+        m.awayGoals = ag;
+      }
+
+      if (!r.completed) {
+        r.matches.forEach(m => {
+          const h = entities[m.homeId];
+          const a = entities[m.awayId];
+          h.gf += m.homeGoals; h.ga += m.awayGoals;
+          a.gf += m.awayGoals; a.ga += m.homeGoals;
+
+          if (m.homeGoals > m.awayGoals) {
+            h.wins += 1; a.losses += 1;
+            h.globalPoints += 1; // +1 per win in global points
+          } else if (m.awayGoals > m.homeGoals) {
+            a.wins += 1; h.losses += 1;
+            a.globalPoints += 1;
+          } else {
+            h.draws += 1; a.draws += 1;
+            h.globalPoints += 0.5; // +0.5 per draw in global points
+            a.globalPoints += 0.5;
+          }
+
+          h.history.push({
+            champ: champ.name,
+            phase: `Fase ${champ.phase} - ${g.name} R${r.roundNumber}`,
+            vsId: a.id,
+            vsName: a.name,
+            gf: m.homeGoals,
+            ga: m.awayGoals,
+            result: m.homeGoals > m.awayGoals ? "W" : m.homeGoals < m.awayGoals ? "L" : "D"
+          });
+          a.history.push({
+            champ: champ.name,
+            phase: `Fase ${champ.phase} - ${g.name} R${r.roundNumber}`,
+            vsId: h.id,
+            vsName: h.name,
+            gf: m.awayGoals,
+            ga: m.homeGoals,
+            result: m.awayGoals > m.homeGoals ? "W" : m.awayGoals < m.homeGoals ? "L" : "D"
+          });
+        });
+        r.completed = true;
+      }
+
+      r.matches.forEach(m => { m.saved = true; });
+      if (roundIdx + 1 < g.rounds.length) {
+        g.activeRoundIndex = roundIdx + 1;
+      }
+      persistState(state, `Ronda ${r.roundNumber} de ${g.name} guardada`);
+      render();
+    }
+
+    function computeGroupTable(group) {
+      const entities = currentData().entities;
+      const rows = group.teams.map(id => ({
+        team: entities[id],
+        pts: 0, pj: 0, pg: 0, pe: 0, pp: 0, gf: 0, ga: 0, dg: 0
+      }));
+      const byId = Object.fromEntries(rows.map(r => [r.team.id, r]));
+
+      group.rounds.forEach(r => {
+        r.matches.forEach(m => {
+          if (!r.completed && !m.saved) return;
+          if (m.homeGoals === null || m.awayGoals === null) return;
+          const hr = byId[m.homeId];
+          const ar = byId[m.awayId];
+          if (!hr || !ar) return;
+          hr.pj += 1; ar.pj += 1;
+          hr.gf += m.homeGoals; hr.ga += m.awayGoals;
+          ar.gf += m.awayGoals; ar.ga += m.homeGoals;
+          if (m.homeGoals > m.awayGoals) {
+            hr.pg += 1; hr.pts += 3; ar.pp += 1;
+          } else if (m.awayGoals > m.homeGoals) {
+            ar.pg += 1; ar.pts += 3; hr.pp += 1;
+          } else {
+            hr.pe += 1; ar.pe += 1; hr.pts += 1; ar.pts += 1;
+          }
+        });
+      });
+
+      rows.forEach(r => { r.dg = r.gf - r.ga; });
+      rows.sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || a.team.baseRank - b.team.baseRank);
+      return rows;
+    }
+
+    function simulateActiveRoundAllGroups() {
+      const champ = getActiveChampionship();
+      if (!champ || champ.phase >= 4) return;
+      champ.groups.forEach((g, gIdx) => {
+        const rIdx = Math.min(g.activeRoundIndex, g.rounds.length - 1);
+        autoFillGroupRound(gIdx, rIdx);
+      });
+      persistState(state, `Ronda activa simulada en todos los grupos (Fase ${champ.phase})`);
+      render();
+    }
+
+    function simulateEntireGroupPhase() {
+      const champ = getActiveChampionship();
+      if (!champ || champ.phase >= 4) return;
+      champ.groups.forEach((g, gIdx) => {
+        g.rounds.forEach((r, rIdx) => {
+          if (!r.completed) {
+            autoFillGroupRound(gIdx, rIdx);
+            const entities = currentData().entities;
+            r.matches.forEach(m => {
+              const h = entities[m.homeId];
+              const a = entities[m.awayId];
+              h.gf += m.homeGoals; h.ga += m.awayGoals;
+              a.gf += m.awayGoals; a.ga += m.homeGoals;
+              if (m.homeGoals > m.awayGoals) { h.wins += 1; a.losses += 1; h.globalPoints += 1; }
+              else if (m.awayGoals > m.homeGoals) { a.wins += 1; h.losses += 1; a.globalPoints += 1; }
+              else { h.draws += 1; a.draws += 1; h.globalPoints += 0.5; a.globalPoints += 0.5; }
+              m.saved = true;
+            });
+            r.completed = true;
+          }
+        });
+        g.activeRoundIndex = g.rounds.length - 1;
+      });
+      persistState(state, `Fase de grupos ${champ.phase} simulada por completo`);
+      render();
+    }
+
+    function advanceFromGroupPhase() {
+      const champ = getActiveChampionship();
+      if (!champ || champ.phase >= 4) return;
+      const entities = currentData().entities;
+
+      const tables = champ.groups.map(g => ({ group: g, rows: computeGroupTable(g) }));
+      const qualifiers = [];
+      const fourths = [];
+
+      // Award group placement points: 1st = 8, 2nd = 5, 3rd = 3, 4th = 1
+      tables.forEach(({ rows }) => {
+        if (rows[0]) { rows[0].team.globalPoints += 8; qualifiers.push(rows[0].team.id); }
+        if (rows[1]) { rows[1].team.globalPoints += 5; qualifiers.push(rows[1].team.id); }
+        if (rows[2]) { rows[2].team.globalPoints += 3; qualifiers.push(rows[2].team.id); }
+        if (rows[3]) { rows[3].team.globalPoints += 1; fourths.push(rows[3]); }
+      });
+
+      fourths.sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf);
+      const bestEightFourths = fourths.slice(0, 8).map(r => r.team.id);
+      const pool = [...new Set([...qualifiers, ...bestEightFourths])];
+
+      if (champ.phase < 3) {
+        const nextPhase = champ.phase + 1;
+        const groupSize = Math.min(10, Math.max(8, Math.floor(pool.length / Math.max(1, Math.floor(pool.length / 10))) || 8));
+        const rawGroups = createBalancedGroups(pool, groupSize);
+        champ.phase = nextPhase;
+        champ.groups = rawGroups.map((teamIds, idx) => ({
+          id: `G${nextPhase}_${idx + 1}`,
+          name: `Grupo ${nextPhase}.${idx + 1}`,
+          teams: teamIds,
+          rounds: buildRoundRobinRounds(teamIds),
+          activeRoundIndex: 0
+        }));
+        persistState(state, `Avanzado a Fase ${nextPhase}`);
+      } else {
+        // Phase 4: Direct knockout bracket
+        const bracketPool = pool.length >= 2 ? pool : Object.keys(entities).slice(0, 8);
+        const evenPool = bracketPool.length % 2 === 0 ? bracketPool : bracketPool.slice(0, -1);
+        const matches = [];
+        for (let i = 0; i < evenPool.length; i += 2) {
+          matches.push({
+            id: `ko_${i}`,
+            homeId: evenPool[i],
+            awayId: evenPool[i + 1],
+            homeGoals: null,
+            awayGoals: null,
+            etHome: null,
+            etAway: null,
+            penHome: null,
+            penAway: null,
+            winnerId: null,
+            loserId: null,
+            saved: false
+          });
+        }
+        champ.phase = 4;
+        champ.knockout = {
+          roundName: `Eliminatoria (${evenPool.length} equipos)`,
+          matches,
+          finalStandings: []
+        };
+        persistState(state, "Avanzado a Fase 4: Eliminatoria Directa");
+      }
+      render();
+    }
+
+    function autoSimulateKnockoutRound() {
+      const champ = getActiveChampionship();
+      if (!champ || !champ.knockout) return;
+      champ.knockout.matches.forEach(m => {
+        const sim = simulateMatchScore(m.homeId, m.awayId, champ.number, false);
+        m.homeGoals = sim.hGoals;
+        m.awayGoals = sim.aGoals;
+        m.etHome = sim.etHome;
+        m.etAway = sim.etAway;
+        m.penHome = sim.penHome;
+        m.penAway = sim.penAway;
+        m.saved = false;
+      });
+      persistState(state, "Eliminatoria simulada automáticamente (incluye prórroga/penaltis si hubo empate)");
+      render();
+    }
+
+    function resolveKnockoutMatchWinner(m) {
+      if (m.homeGoals !== m.awayGoals) {
+        return m.homeGoals > m.awayGoals ? [m.homeId, m.awayId] : [m.awayId, m.homeId];
+      }
+      if (m.etHome !== null && m.etAway !== null && m.etHome !== m.etAway) {
+        return m.etHome > m.etAway ? [m.homeId, m.awayId] : [m.awayId, m.homeId];
+      }
+      if (m.penHome !== null && m.penAway !== null && m.penHome !== m.penAway) {
+        return m.penHome > m.penAway ? [m.homeId, m.awayId] : [m.awayId, m.homeId];
+      }
+      // If manual tie in knockout, resolve via penalty shootout
+      m.etHome = m.homeGoals;
+      m.etAway = m.awayGoals;
+      m.penHome = 4;
+      m.penAway = 3;
+      return [m.homeId, m.awayId];
+    }
+
+    function saveAndAdvanceKnockoutRound() {
+      const champ = getActiveChampionship();
+      if (!champ || !champ.knockout) return;
+      const entities = currentData().entities;
+      const ko = champ.knockout;
+
+      const winners = [];
+      const losers = [];
+
+      for (const m of ko.matches) {
+        const hg = parseInt(document.getElementById(`ko_hg_${m.id}`)?.value ?? m.homeGoals, 10);
+        const ag = parseInt(document.getElementById(`ko_ag_${m.id}`)?.value ?? m.awayGoals, 10);
+        if (Number.isNaN(hg) || Number.isNaN(ag) || hg < 0 || ag < 0) {
+          alert("Completa todos los marcadores de la eliminatoria.");
+          return;
+        }
+        m.homeGoals = hg;
+        m.awayGoals = ag;
+        const [winId, loseId] = resolveKnockoutMatchWinner(m);
+        m.winnerId = winId;
+        m.loserId = loseId;
+        m.saved = true;
+
+        entities[winId].globalPoints += 1;
+        entities[loseId].globalPoints += 0.5;
+        winners.push(winId);
+        losers.push(loseId);
+      }
+
+      if (ko.matches.length === 1) {
+        // Final match completed: award 1st (25 pts + Gold), 2nd (18 pts + Silver), 3rd (12 pts + Bronze), 4th (8 pts + 4th Medal)
+        const firstId = winners[0];
+        const secondId = losers[0];
+        const prevLosers = ko.previousLosers || [];
+        const thirdId = prevLosers[0] || secondId;
+        const fourthId = prevLosers[1] || firstId;
+
+        entities[firstId].globalPoints += 25;
+        entities[firstId].trophies.gold += 1;
+
+        entities[secondId].globalPoints += 18;
+        entities[secondId].trophies.silver += 1;
+
+        if (thirdId !== firstId && thirdId !== secondId) {
+          entities[thirdId].globalPoints += 12;
+          entities[thirdId].trophies.bronze += 1;
+        }
+        if (fourthId !== firstId && fourthId !== secondId && fourthId !== thirdId) {
+          entities[fourthId].globalPoints += 8;
+          entities[fourthId].trophies.fourthMedal += 1;
+        }
+
+        ko.finalStandings = [firstId, secondId, thirdId, fourthId];
+        champ.finished = true;
+        persistState(state, `¡Campeonato "${champ.name}" finalizado! Campeón: ${entities[firstId].name}`);
+      } else {
+        ko.previousLosers = losers;
+        const nextMatches = [];
+        for (let i = 0; i < winners.length - 1; i += 2) {
+          nextMatches.push({
+            id: `ko_${champ.phase}_${i}_${Date.now()}`,
+            homeId: winners[i],
+            awayId: winners[i + 1],
+            homeGoals: null,
+            awayGoals: null,
+            etHome: null,
+            etAway: null,
+            penHome: null,
+            penAway: null,
+            winnerId: null,
+            loserId: null,
+            saved: false
+          });
+        }
+        ko.matches = nextMatches;
+        ko.roundName = nextMatches.length === 1 ? "Final" : `Ronda Eliminatoria (${nextMatches.length * 2} equipos)`;
+        persistState(state, "Ronda eliminatoria guardada y avanzada");
+      }
+      render();
+    }
+
+    // Friendlies
+    function generateFriendliesBatch(autoSimulate = false) {
+      const data = currentData();
+      const ids = Object.keys(data.entities);
+      const shuffled = [...ids].sort(() => Math.random() - 0.5);
+      const count = Math.min(10, Math.floor(shuffled.length / 2));
+      const batch = [];
+      for (let i = 0; i < count; i++) {
+        const homeId = shuffled[i * 2];
+        const awayId = shuffled[i * 2 + 1];
+        const sim = autoSimulate ? simulateMatchScore(homeId, awayId, 2, true) : { hGoals: null, aGoals: null };
+        batch.push({
+          id: `fr_${Date.now()}_${i}`,
+          homeId,
+          awayId,
+          homeGoals: sim.hGoals,
+          awayGoals: sim.aGoals,
+          scoredGlobal: false
+        });
+      }
+      data.friendlies = batch;
+      persistState(state, autoSimulate ? "Tanda de amistosos simulada" : "Tanda de amistosos generada");
+      render();
+    }
+
+    function autoSingleFriendly(frId) {
+      const data = currentData();
+      const fr = data.friendlies.find(x => x.id === frId);
+      if (!fr) return;
+      const sim = simulateMatchScore(fr.homeId, fr.awayId, 2, true);
+      fr.homeGoals = sim.hGoals;
+      fr.awayGoals = sim.aGoals;
+      persistState(state, "Amistoso regenerado con 🎲 Auto");
+      render();
+    }
+
+    function applyFriendliesToGlobal() {
+      const data = currentData();
+      let applied = 0;
+      data.friendlies.forEach(fr => {
+        if (fr.scoredGlobal) return;
+        const hg = parseInt(document.getElementById(`fr_h_${fr.id}`)?.value ?? fr.homeGoals, 10);
+        const ag = parseInt(document.getElementById(`fr_a_${fr.id}`)?.value ?? fr.awayGoals, 10);
+        if (Number.isNaN(hg) || Number.isNaN(ag)) return;
+        fr.homeGoals = hg;
+        fr.awayGoals = ag;
+        const h = data.entities[fr.homeId];
+        const a = data.entities[fr.awayId];
+        h.gf += hg; h.ga += ag;
+        a.gf += ag; a.ga += hg;
+        if (hg > ag) { h.wins += 1; a.losses += 1; h.globalPoints += 3; }
+        else if (ag > hg) { a.wins += 1; h.losses += 1; a.globalPoints += 3; }
+        else { h.draws += 1; a.draws += 1; h.globalPoints += 1; a.globalPoints += 1; }
+        fr.scoredGlobal = true;
+        applied += 1;
+      });
+      persistState(state, `Amistosos puntuados en clasificación global (${applied} partidos)`);
+      render();
+    }
+
+    function renderTop4() {
+      const top4 = getGlobalRankingList().slice(0, 4);
+      const medals = ["🥇", "🥈", "🥉", "🏅"];
+      const grid = document.getElementById("top4Grid");
+      grid.innerHTML = top4.map((t, i) => `
+        <div class="card-2">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${medals[i]} #${i + 1} ${t.flag} ${t.name}</strong>
+            <span class="badge">${t.confed}</span>
+          </div>
+          <div style="margin-top:6px;font-size:0.86rem;">
+            <strong>${t.globalPoints} pts</strong> • 🏆${t.trophies.gold} 🥈${t.trophies.silver} 🥉${t.trophies.bronze} 🏅${t.trophies.fourthMedal}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderChampionshipView() {
+      const champ = getActiveChampionship();
+      if (!champ) {
+        return `
+          <div class="card">
+            <h3>Crear Nuevo Campeonato</h3>
+            <p style="color:var(--muted);font-size:0.88rem;">
+              4 fases: 3 fases de grupos (8 a 10 equipos por grupo, mínimo 1 y máximo 3 por confederación) + 4ª fase eliminatoria directa sin empates.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input id="champNameInput" placeholder="Nombre del campeonato (opcional)" style="min-width:240px;" />
+              <label>Tamaño de grupo (8-10):
+                <select id="groupSizeInput">
+                  <option value="10" selected>10 equipos</option>
+                  <option value="9">9 equipos</option>
+                  <option value="8">8 equipos</option>
+                </select>
+              </label>
+              <button class="success" onclick="startNewChampionship()">Iniciar Campeonato</button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (champ.phase < 4) {
+        const groupsHtml = champ.groups.map((g, gIdx) => {
+          const rIdx = Math.min(g.activeRoundIndex, g.rounds.length - 1);
+          const round = g.rounds[rIdx];
+          const tableRows = computeGroupTable(g);
+
+          const matchesHtml = round.matches.map(m => {
+            const h = currentData().entities[m.homeId];
+            const a = currentData().entities[m.awayId];
+            return `
+              <div class="match-row">
+                <div><strong>${h.flag} ${h.name}</strong> vs <strong>${a.flag} ${a.name}</strong></div>
+                <div>
+                  <input id="hg_${gIdx}_${rIdx}_${m.id}" class="score" type="number" min="0" value="${m.homeGoals ?? ""}" />
+                  <span> - </span>
+                  <input id="ag_${gIdx}_${rIdx}_${m.id}" class="score" type="number" min="0" value="${m.awayGoals ?? ""}" />
+                  ${m.saved ? '<span class="badge">Guardado</span>' : '<span class="badge" style="color:#f59e0b">Pendiente</span>'}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <h4>${g.name} — Ronda ${round.roundNumber} de ${g.rounds.length} (${g.teams.length} equipos)</h4>
+                <div>
+                  <button class="warn" onclick="autoFillGroupRound(${gIdx}, ${rIdx})">🎲 Simular Ronda (75%/25%)</button>
+                  <button class="success" onclick="saveGroupRound(${gIdx}, ${rIdx})">💾 Guardar Ronda</button>
+                </div>
+              </div>
+              <div>${matchesHtml}</div>
+              <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
+                <button class="secondary" onclick="setView('menu')">Menú Principal</button>
+                <button class="warn" onclick="simulateActiveRoundAllGroups()">Simular Ronda Actual (Todos)</button>
+                <button class="success" onclick="saveGroupRound(${gIdx}, ${rIdx})">Grabar Situación de Resultados</button>
+              </div>
+              <h5 style="margin:12px 0 6px;">Clasificación de ${g.name}</h5>
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Equipo</th><th>Conf.</th><th>PTS</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>DG</th></tr>
+                </thead>
+                <tbody>
+                  ${tableRows.map((r, i) => `
+                    <tr>
+                      <td>${i + 1}</td>
+                      <td>${r.team.flag} ${r.team.name}</td>
+                      <td>${r.team.confed}</td>
+                      <td><strong>${r.pts}</strong></td>
+                      <td>${r.pj}</td><td>${r.pg}</td><td>${r.pe}</td><td>${r.pp}</td><td>${r.dg}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="card" style="border-color:var(--accent);">
+            <h3>${champ.name} — Fase ${champ.phase} de Grupos</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="warn" onclick="simulateActiveRoundAllGroups()">Simular Ronda Actual</button>
+              <button class="accent" onclick="simulateEntireGroupPhase()">⚡ Simular Toda la Fase Automática</button>
+              <button class="success" onclick="advanceFromGroupPhase()">Avanzar a Siguiente Fase</button>
+            </div>
+          </div>
+          ${groupsHtml}
+          <div class="card">
+            <button class="secondary" onclick="setView('menu')">Menú Principal</button>
+            <button class="warn" onclick="simulateActiveRoundAllGroups()">Simular Ronda Actual</button>
+            <button class="success" onclick="advanceFromGroupPhase()">Continuar / Avanzar Fase</button>
+          </div>
+        `;
+      }
+
+      // Phase 4: Knockout
+      const ko = champ.knockout;
+      const entities = currentData().entities;
+      const koRows = ko.matches.map(m => {
+        const h = entities[m.homeId];
+        const a = entities[m.awayId];
+        const extraInfo = (m.etHome !== null || m.penHome !== null)
+          ? `<small style="color:#fbbf24"> (Prórroga: ${m.etHome}-${m.etAway}${m.penHome !== null ? `, Penaltis: ${m.penHome}-${m.penAway}` : ""})</small>`
+          : "";
+        return `
+          <div class="match-row">
+            <div>
+              <strong>${h.flag} ${h.name}</strong> vs <strong>${a.flag} ${a.name}</strong>
+              ${extraInfo}
+              ${m.winnerId ? `<span class="badge">Clasificado: ${entities[m.winnerId].name}</span>` : ""}
+            </div>
+            <div>
+              <input id="ko_hg_${m.id}" class="score" type="number" min="0" value="${m.homeGoals ?? ""}" />
+              <span> - </span>
+              <input id="ko_ag_${m.id}" class="score" type="number" min="0" value="${m.awayGoals ?? ""}" />
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const podiumHtml = champ.finished && ko.finalStandings.length > 0 ? `
+        <div class="card" style="border-color:#eab308;">
+          <h4>Podio Final y Trofeos — ${champ.name}</h4>
+          <p>🥇 1º (25 pts + Copa Oro): <strong>${entities[ko.finalStandings[0]].flag} ${entities[ko.finalStandings[0]].name}</strong></p>
+          <p>🥈 2º (18 pts + Copa Plata): <strong>${entities[ko.finalStandings[1]].flag} ${entities[ko.finalStandings[1]].name}</strong></p>
+          <p>🥉 3º (12 pts + Copa Bronce): <strong>${entities[ko.finalStandings[2]].flag} ${entities[ko.finalStandings[2]].name}</strong></p>
+          <p>🏅 4º (8 pts + Medalla 4º): <strong>${entities[ko.finalStandings[3]].flag} ${entities[ko.finalStandings[3]].name}</strong></p>
+        </div>
+      ` : "";
+
+      return `
+        <div class="card">
+          <h3>${champ.name} — Fase 4: Eliminatoria Directa (${ko.roundName})</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <button class="warn" onclick="autoSimulateKnockoutRound()">🎲 Simular Eliminatoria (Prórroga/Penaltis)</button>
+            ${!champ.finished ? `<button class="success" onclick="saveAndAdvanceKnockoutRound()">💾 Guardar y Avanzar Eliminatoria</button>` : ""}
+          </div>
+          ${koRows}
+          ${podiumHtml}
+          <div style="margin-top:12px;">
+            <button class="secondary" onclick="setView('menu')">Menú Principal</button>
+            <button class="success" onclick="setView('new_champ')">Crear Otro Campeonato</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGlobalRankingView() {
+      const list = getGlobalRankingList();
+      return `
+        <div class="card">
+          <h3>Clasificación Global de ${state.ambito === "selecciones" ? "Selecciones Nacionales" : "Clubs Mundiales"}</h3>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Equipo</th><th>Conf.</th><th>Puntos Globales</th><th>G-E-P</th><th>GF:GA</th><th>Trofeos</th></tr>
+            </thead>
+            <tbody>
+              ${list.map((t, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${t.flag} ${t.name}</td>
+                  <td>${t.confed}</td>
+                  <td><strong>${t.globalPoints}</strong></td>
+                  <td>${t.wins}-${t.draws}-${t.losses}</td>
+                  <td>${t.gf}:${t.ga}</td>
+                  <td>🏆${t.trophies.gold} 🥈${t.trophies.silver} 🥉${t.trophies.bronze} 🏅${t.trophies.fourthMedal}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderConfedRankingView() {
+      const list = getConfedRankingList();
+      return `
+        <div class="card">
+          <h3>Clasificación Global por Confederaciones</h3>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Confederación</th><th>Equipos</th><th>Puntos Globales</th><th>G-E-P</th><th>GF:GA</th></tr>
+            </thead>
+            <tbody>
+              ${list.map((c, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td><strong>${c.confed}</strong></td>
+                  <td>${c.teams}</td>
+                  <td><strong>${c.points}</strong></td>
+                  <td>${c.wins}-${c.draws}-${c.losses}</td>
+                  <td>${c.gf}:${c.ga}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderFriendliesView() {
+      const data = currentData();
+      const rows = (data.friendlies || []).map(fr => {
+        const h = data.entities[fr.homeId];
+        const a = data.entities[fr.awayId];
+        return `
+          <div class="match-row">
+            <div><strong>${h.flag} ${h.name}</strong> vs <strong>${a.flag} ${a.name}</strong></div>
+            <div>
+              <input id="fr_h_${fr.id}" class="score" type="number" min="0" value="${fr.homeGoals ?? ""}" />
+              <span> - </span>
+              <input id="fr_a_${fr.id}" class="score" type="number" min="0" value="${fr.awayGoals ?? ""}" />
+              <button class="warn" onclick="autoSingleFriendly('${fr.id}')">🎲 Auto</button>
+              ${fr.scoredGlobal ? '<span class="badge">Sumado Global</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="card">
+          <h3>Campeonato de Partidos Amistosos</h3>
+          <p style="color:var(--muted);font-size:0.86rem;">Victoria = 3 pts globales, Empate = 1 pt global, Derrota = 0 pts.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <button class="secondary" onclick="generateFriendliesBatch(false)">Generar Tanda Amistosos</button>
+            <button class="warn" onclick="generateFriendliesBatch(true)">🎲 Resultados Automáticos Amistosos (75%/25%)</button>
+            <button class="success" onclick="applyFriendliesToGlobal()">Sumar Amistosos a Clasificación Global</button>
+          </div>
+          ${rows || "<p>Pulsa un botón para generar amistosos.</p>"}
+        </div>
+      `;
+    }
+
+    function renderHeadToHeadView() {
+      const entities = Object.values(currentData().entities);
+      const selectedId = document.getElementById("h2hSelect")?.value || entities[0]?.id;
+      const team = currentData().entities[selectedId];
+      const byOpponent = {};
+
+      (team?.history || []).forEach(h => {
+        if (!byOpponent[h.vsId]) {
+          byOpponent[h.vsId] = { name: h.vsName, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+        }
+        const op = byOpponent[h.vsId];
+        op.played += 1;
+        op.gf += h.gf;
+        op.ga += h.ga;
+        if (h.result === "W") op.wins += 1;
+        else if (h.result === "D") op.draws += 1;
+        else op.losses += 1;
+      });
+
+      const totalPlayed = team?.history?.length || 0;
+      const totalGf = (team?.history || []).reduce((acc, x) => acc + x.gf, 0);
+      const totalGa = (team?.history || []).reduce((acc, x) => acc + x.ga, 0);
+
+      return `
+        <div class="card">
+          <h3>Historial de Enfrentamientos y Resultados Generales</h3>
+          <label>Selecciona equipo:
+            <select id="h2hSelect" onchange="render()">
+              ${entities.map(e => `<option value="${e.id}" ${e.id === selectedId ? "selected" : ""}>${e.flag} ${e.name}</option>`).join("")}
+            </select>
+          </label>
+          <p style="margin-top:10px;">
+            <strong>${team.flag} ${team.name}</strong> ha jugado <strong>${totalPlayed}</strong> partidos • Goles a favor: <strong>${totalGf}</strong> • Goles en contra: <strong>${totalGa}</strong>.
+          </p>
+          <table>
+            <thead>
+              <tr><th>Rival</th><th>Partidos</th><th>Victorias</th><th>Empates</th><th>Derrotas</th><th>GF : GA</th></tr>
+            </thead>
+            <tbody>
+              ${Object.values(byOpponent).map(op => `
+                <tr>
+                  <td>${op.name}</td>
+                  <td>${op.played}</td>
+                  <td>${op.wins}</td>
+                  <td>${op.draws}</td>
+                  <td>${op.losses}</td>
+                  <td>${op.gf} : ${op.ga}</td>
+                </tr>
+              `).join("") || '<tr><td colspan="6">Sin partidos disputados aún en campeonatos.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderMenuButtonsHtml() {
+      return `
+        <h4>Menú Principal</h4>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button onclick="setView('championship')">Campeonato Activo</button>
+          <button class="success" onclick="setView('new_champ')">Nuevo Campeonato</button>
+          <button onclick="setView('global_ranking')">Clasificación Global</button>
+          <button onclick="setView('confed_ranking')">Clasificación Confederaciones</button>
+          <button class="warn" onclick="setView('friendlies')">Partidos Amistosos</button>
+          <button class="secondary" onclick="setView('h2h')">Historial vs Rivales</button>
+          <button class="secondary" onclick="exportBackupJSON()">Resguardo .JSON</button>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderTop4();
+      const view = currentData().view;
+      const appView = document.getElementById("appView");
+
+      if (view === "new_champ") {
+        appView.innerHTML = renderChampionshipView().replace(/<div class="card">[\s\S]*?<\/div>/, (m) => m);
+        // Show creation form explicitly
+        const data = currentData();
+        const prevActive = data.activeChampionship;
+        data.activeChampionship = null;
+        appView.innerHTML = renderChampionshipView();
+        data.activeChampionship = prevActive;
+      } else if (view === "championship") {
+        appView.innerHTML = renderChampionshipView();
+      } else if (view === "global_ranking") {
+        appView.innerHTML = renderGlobalRankingView();
+      } else if (view === "confed_ranking") {
+        appView.innerHTML = renderConfedRankingView();
+      } else if (view === "friendlies") {
+        appView.innerHTML = renderFriendliesView();
+      } else if (view === "h2h") {
+        appView.innerHTML = renderHeadToHeadView();
+      } else {
+        appView.innerHTML = `
+          <div class="card">
+            <h3>Menú Principal — ${state.ambito === "selecciones" ? "Selecciones Nacionales" : "Clubs Mundiales (incl. 2ª División España)"}</h3>
+            <p style="color:var(--muted);font-size:0.88rem;">
+              Selecciona una opción abajo para gestionar campeonatos multicampeonato, rondas, eliminatorias, amistosos, clasificaciones globales/confederaciones y resguardos .JSON.
+            </p>
+            ${renderMenuButtonsHtml()}
+          </div>
+        `;
+      }
+
+      document.getElementById("inlineMenu").innerHTML = renderMenuButtonsHtml();
+      document.getElementById("stickyMenu").innerHTML = `
+        <button onclick="setView('menu')">Menú</button>
+        <button onclick="setView('championship')">Campeonato</button>
+        <button onclick="setView('global_ranking')">Global</button>
+        <button onclick="setView('confed_ranking')">Confed.</button>
+        <button onclick="setView('friendlies')">Amistosos</button>
+        <button onclick="setView('h2h')">Historial</button>
+      `;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      state = loadState();
+      document.getElementById("ambitoSelect").value = state.ambito;
+      persistState(state, "Cargado de forma segura");
+      render();
+    });
+  </script>
+</body>
+</html>
